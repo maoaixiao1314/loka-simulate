@@ -1,0 +1,34 @@
+services:
+  sim:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BEHAVIOR_CACHE: /state/answers.sqlite3
+    ports:
+      - "127.0.0.1:18100:18100"
+    volumes:
+      - answers:/state
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:18100/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  https:
+    profiles: [https]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${SIM_DOMAIN:-set-SIM_DOMAIN.invalid} --to sim:18100
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+    depends_on:
+      - sim
+
+volumes:
+  answers:
+  certificates:
